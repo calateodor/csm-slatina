@@ -2,6 +2,11 @@
 <html lang="ro">
 <head>
   <meta charset="UTF-8">
+  <!-- parola se verifică prin criptare, iar browserul o permite doar pe https -->
+  <script>
+    if (location.protocol === "http:" && /(^|\.)csmslatina\.ro$/.test(location.hostname))
+      location.replace("https://www.csmslatina.ro" + location.pathname + location.search);
+  </script>
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
   <title>Panou de administrare — CSM Slatina</title>
   <meta name="robots" content="noindex, nofollow">
