@@ -19,12 +19,12 @@
   padding: 20px;
 }
 .pn-poarta-card {
-  width: min(460px, 94vw);
+  width: min(460px, 100%);
   background: #fff; border-radius: 22px;
   padding: 34px 34px 28px; text-align: center;
   box-shadow: 0 30px 80px rgba(0, 0, 0, 0.35);
 }
-.pn-poarta-card img { width: 64px; margin-bottom: 12px; }
+.pn-poarta-card img { display: block; width: 64px; height: auto; margin: 0 auto 12px; }
 .pn-poarta-card h1 { font-family: var(--font-display); font-size: 1.5rem; margin-bottom: 8px; }
 .pn-poarta-card p { font-size: 0.9rem; color: #47617f; margin-bottom: 18px; }
 .pn-poarta-card input {
@@ -244,3 +244,11 @@
   .pn-tab { white-space: nowrap; flex: none; }
   .pn-antet .pn-btn { margin-left: auto; }
 }
+
+/* avertismentul de expirare a cheii GitHub */
+.pn-expirare {
+  margin: 0; padding: 10px clamp(16px, 3vw, 32px);
+  background: #fff4cc; color: #6b5300; font-size: 0.85rem; text-align: center;
+}
+.pn-expirare a { color: inherit; }
+#pn-reinnoire p { text-align: left; }

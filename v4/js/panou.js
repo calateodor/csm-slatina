@@ -223,21 +223,116 @@
       });
   }
 
-  function intra() {
+  /* `dinParola` = parola tocmai a decriptat cheia; dacă GitHub o refuză
+     totuși, cheia a expirat sau a fost revocată, iar panoul cere una nouă,
+     păstrând utilizatorul și parola. Cheia rămasă în browser dintr-o vizită
+     anterioară se șterge la orice refuz, ca formularul de login să meargă. */
+  function intra(dinParola) {
     fetch(API, { headers: anteturi() })
       .then(function (r) {
-        if (!r.ok) throw new Error(r.status === 401 ? "Token invalid sau expirat." : "GitHub " + r.status);
+        if (r.status === 401) {
+          var e = new Error("Cheia de acces GitHub a expirat sau a fost revocată.");
+          e.cheie = true;
+          throw e;
+        }
+        if (!r.ok) throw new Error("GitHub nu răspunde (" + r.status + "). Încearcă din nou peste câteva minute.");
         poarta.hidden = true; panou.hidden = false;
+        avertizeazaExpirarea();
         incarcaTot();
       })
       .catch(function (e) {
-        eroare.textContent = e.message;
         poarta.hidden = false;
+        if (e.cheie) localStorage.removeItem("panou_token");
+        if (e.cheie && dinParola) { arataReinnoirea(dinParola); return; }
+        pregatestePoarta();
+        eroare.textContent = e.cheie
+          ? "Cheia salvată în acest browser nu mai e valabilă. Intră din nou cu utilizatorul și parola."
+          : e.message;
       });
   }
 
+  /* Browserul nu are voie să citească data expirării din răspunsul GitHub,
+     așa că ne luăm după ziua în care a fost pusă cheia („creat", în
+     acces.json): linkul din panou o face pe 366 de zile. */
+  function avertizeazaExpirarea() {
+    fetch("data/acces.json?v=" + Date.now())
+      .then(function (r) { return r.ok ? r.json() : null; })
+      .then(function (a) {
+        if (!a || !a.creat) return;
+        var zile = 366 - Math.floor((Date.now() - new Date(a.creat + "T12:00:00")) / 864e5);
+        if (isNaN(zile) || zile > 21) return;
+        var banda = document.getElementById("pn-expirare");
+        banda.querySelector("b").textContent = zile <= 0 ? "zilele acestea" : "în aproximativ " + zile + (zile === 1 ? " zi" : " zile");
+        banda.hidden = false;
+      })
+      .catch(function () { /* doar un avertisment */ });
+  }
+
+  /* Cheia nouă se criptează cu aceeași parolă și se scrie în acces.json pe
+     ambele ramuri (live și test), ca loginul să meargă și pe /test/. */
+  function salveazaCheia(t, utilizator, parola) {
+    var sare = crypto.getRandomValues(new Uint8Array(16));
+    var iv = crypto.getRandomValues(new Uint8Array(12));
+    var iteratii = 600000;
+    return cheiaDinParola(parola, sare, iteratii)
+      .then(function (cheie) {
+        return crypto.subtle.encrypt({ name: "AES-GCM", iv: iv }, cheie, new TextEncoder().encode(t));
+      })
+      .then(function (blob) {
+        var acces2 = {
+          utilizator: utilizator, iteratii: iteratii, creat: new Date().toISOString().slice(0, 10),
+          sare: octetiLaB64(sare), iv: octetiLaB64(iv), blob: octetiLaB64(blob)
+        };
+        return scrie("acces.json", acces2, "cheie de acces reînnoită", RAMURI.live)
+          .then(function () {
+            return scrie("acces.json", acces2, "cheie de acces reînnoită", RAMURI.test)
+              .catch(function () { /* ramura test e opțională */ });
+          });
+      });
+  }
+
+  function arataReinnoirea(date) {
+    document.getElementById("pn-login").hidden = true;
+    document.getElementById("pn-setup").hidden = true;
+    var bloc = document.getElementById("pn-reinnoire");
+    bloc.hidden = false;
+    eroare.textContent = "";
+    var buton = document.getElementById("pn-reinnoieste");
+    if (buton.dataset.legat) return;
+    buton.dataset.legat = "1";
+    buton.addEventListener("click", function () {
+      eroare.textContent = "";
+      var t = document.getElementById("pn-token-nou").value.trim();
+      if (!/^(github_pat_|ghp_)/.test(t)) {
+        eroare.textContent = "Lipește cheia nouă: începe cu github_pat_.";
+        return;
+      }
+      buton.disabled = true; buton.textContent = "Se verifică…";
+      localStorage.setItem("panou_token", t);
+      fetch(API, { headers: anteturi() })
+        .then(function (r) {
+          if (!r.ok) throw new Error(r.status === 401
+            ? "Nici cheia nouă nu e acceptată. Verifică dacă ai copiat-o întreagă."
+            : "Cheia nouă nu are acces la site (" + r.status + ").");
+          buton.textContent = "Se salvează…";
+          return salveazaCheia(t, date.utilizator, date.parola);
+        })
+        .then(function () { location.reload(); })
+        .catch(function (e) {
+          localStorage.removeItem("panou_token");
+          buton.disabled = false; buton.textContent = "Salvează cheia nouă";
+          eroare.textContent = /not accessible|not found|403|404/i.test(e.message)
+            ? "Cheia nouă nu are voie să scrie în site. Verifică la pasul 2 că ai ales csm-slatina și că la Contents scrie Read and write."
+            : e.message;
+        });
+    });
+  }
+
   // ce formular arătăm: login dacă există acces.json, altfel prima configurare
+  var poartaPregatita = false;
   function pregatestePoarta() {
+    if (poartaPregatita) return;
+    poartaPregatita = true;
     fetch("data/acces.json?v=" + Date.now())
       .then(function (r) { return r.ok ? r.json() : null; })
       .catch(function () { return null; })
@@ -263,7 +358,7 @@
               })
               .then(function (descifrat) {
                 localStorage.setItem("panou_token", new TextDecoder().decode(descifrat));
-                intra();
+                intra({ utilizator: acces.utilizator, parola: parola });
               })
               .catch(function () { eroare.textContent = "Utilizator sau parolă greșite."; });
           }
@@ -292,12 +387,12 @@
               })
               .then(function (blob) {
                 var acces2 = {
-                  utilizator: u2, iteratii: iteratii,
+                  utilizator: u2, iteratii: iteratii, creat: new Date().toISOString().slice(0, 10),
                   sare: octetiLaB64(sare), iv: octetiLaB64(iv), blob: octetiLaB64(blob)
                 };
                 return scrie("acces.json", acces2, "acces cu parolă configurat");
               })
-              .then(intra)
+              .then(function () { intra(); })
               .catch(function (e) { eroare.textContent = "Eroare: " + e.message; });
           });
         }
