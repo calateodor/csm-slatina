@@ -2,6 +2,8 @@
   "texte": {
     "box.lead": "Disciplină, curaj și inimă. Nobila artă se antrenează la Slatina."
   },
-  "img": {},
+  "img": {
+    "index.html|assets/img/evenimente/balcaniada-orizontal.webp": "assets/img/incarcate/1798621478769-banner-original-corectat.webp"
+  },
   "fundal": {}
 }
