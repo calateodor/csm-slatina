@@ -297,6 +297,11 @@
     var bloc = document.getElementById("pn-reinnoire");
     bloc.hidden = false;
     eroare.textContent = "";
+    // GitHub refuză două chei cu același nume, iar cea expirată rămâne în
+    // listă: numele primește data și ora
+    var link = document.getElementById("pn-link-cheie");
+    link.href = link.href.replace(/name=[^&]*/, "name=Panou+CSM+" +
+      new Date().toISOString().slice(0, 16).replace("T", "+").replace(":", "."));
     var buton = document.getElementById("pn-reinnoieste");
     if (buton.dataset.legat) return;
     buton.dataset.legat = "1";
