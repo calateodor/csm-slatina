@@ -4,6 +4,9 @@
    texte (data-edit), poze (orice <img>), fundaluri speciale
    (data-edit-fundal: fundaluri CSS și clipul video al piscinei).
 
+   texte, link al cardurilor din hero (data-edit-card) și afișul de telefon
+   (source[data-edit-separat], când pe telefon e altă imagine).
+
    Pentru administrator (token salvat + Mod Editare pornit din panou):
    - creion pe fiecare text marcat;
    - creion pe fiecare fotografie: încarci un fișier de pe calculator
@@ -75,7 +78,7 @@
   }
 
   /* ================= starea continutului ================= */
-  var continut = { texte: {}, img: {}, fundal: {} };
+  var continut = { texte: {}, img: {}, fundal: {}, carduri: {} };
 
   function normalizeazaSrc(src) {
     return (src || "").replace(/^(\.\.\/)+/, "");
@@ -99,15 +102,67 @@
     });
   }
   function aplicaImg(el) {
-    var orig = normalizeazaSrc(el.getAttribute("src"));
+    var orig = el.getAttribute("data-edit-orig") || normalizeazaSrc(el.getAttribute("src"));
     var val = continut.img[PAGINA + "|" + orig] || continut.img["*|" + orig];
     if (!val) return;
     el.setAttribute("data-edit-orig", orig);
     // intr-un <picture>, sursele alternative ar bate src-ul nou
     var picture = el.closest("picture");
-    if (picture) picture.querySelectorAll("source").forEach(function (s) { s.remove(); });
+    // (rămâne doar cea de telefon, când e altă imagine: are creionul ei)
+    if (picture) picture.querySelectorAll("source:not([data-edit-separat])").forEach(function (s) { s.remove(); });
     el.removeAttribute("srcset");
     el.src = srcAplicabil(val);
+  }
+  function cheieSursa(s) {
+    return PAGINA + "|" + (s.getAttribute("data-edit-orig") || normalizeazaSrc(s.getAttribute("srcset")));
+  }
+  function aplicaSursa(s) {
+    var cheie = cheieSursa(s), val = continut.img[cheie];
+    if (!val) return;
+    s.setAttribute("data-edit-orig", cheie.split("|")[1]);
+    s.removeAttribute("width"); s.removeAttribute("height");
+    s.srcset = srcAplicabil(val);
+  }
+
+  /* cardurile din hero: text simplu, rândurile noi devin <br> */
+  var PARTI_CARD = [
+    ["kicker", ".ha-kicker", "Rândul mic, galben"],
+    ["titlu", ".ha-title", "Titlul"],
+    ["text", ".ha-text", "Textul de sub titlu (calculator)"],
+    ["mic", ".ha-mic", "Textul de sub titlu (telefon)"]
+  ];
+  function citesteCard(el) {
+    var v = { link: el.getAttribute("href") || "" };
+    PARTI_CARD.forEach(function (p) {
+      var x = el.querySelector(p[1]);
+      v[p[0]] = x ? x.innerHTML.split(/<br\s*\/?>/i).map(function (r) {
+        var d = document.createElement("div"); d.innerHTML = r; return d.textContent.trim();
+      }).join("\n") : "";
+    });
+    return v;
+  }
+  function linkBun(l) { return !!l && !/^\s*(javascript|data|vbscript):/i.test(l); }
+  function aplicaCard(el, v) {
+    if (!v) return;
+    PARTI_CARD.forEach(function (p) {
+      var x = el.querySelector(p[1]);
+      if (!x || typeof v[p[0]] !== "string") return;
+      x.textContent = "";
+      v[p[0]].split("\n").forEach(function (r, i) {
+        if (i) x.appendChild(document.createElement("br"));
+        x.appendChild(document.createTextNode(r));
+      });
+    });
+    if (linkBun(v.link)) {
+      el.setAttribute("href", v.link);
+      if (/^https?:/i.test(v.link)) { el.target = "_blank"; el.rel = "noopener"; }
+      else { el.removeAttribute("target"); el.removeAttribute("rel"); }
+    }
+  }
+  function aplicaCarduri() {
+    document.querySelectorAll("[data-edit-card]").forEach(function (el) {
+      aplicaCard(el, continut.carduri[el.getAttribute("data-edit-card")]);
+    });
   }
   function aplicaFundal(el) {
     var cheie = el.getAttribute("data-edit-fundal");
@@ -131,7 +186,9 @@
   }
   function aplicaTot() {
     aplicaTexte();
+    aplicaCarduri();
     document.querySelectorAll("img").forEach(aplicaImg);
+    document.querySelectorAll("source[data-edit-separat]").forEach(aplicaSursa);
     document.querySelectorAll("[data-edit-fundal]").forEach(aplicaFundal);
   }
 
@@ -140,9 +197,9 @@
     .then(function (j) {
       j = j || {};
       // formatul vechi era plat (doar texte)
-      continut = j.texte || j.img || j.fundal
-        ? { texte: j.texte || {}, img: j.img || {}, fundal: j.fundal || {} }
-        : { texte: j, img: {}, fundal: {} };
+      continut = j.texte || j.img || j.fundal || j.carduri
+        ? { texte: j.texte || {}, img: j.img || {}, fundal: j.fundal || {}, carduri: j.carduri || {} }
+        : { texte: j, img: {}, fundal: {}, carduri: {} };
       aplicaTot();
       porneste();
     })
@@ -157,6 +214,7 @@
     injecteazaStil();
     bara();
     creioaneTexte();
+    creioaneCarduri();
     creioaneImagini();
     creioaneFundaluri();
     modulLot();
@@ -171,6 +229,7 @@
       " border:0; cursor:pointer; background:#f6c81c; color:#14345c; font-size:14px; line-height:1;" +
       " box-shadow:0 4px 12px rgba(0,0,0,.35); display:grid; place-items:center; padding:0}" +
       ".edit-creion.text{top:-14px; right:-14px}" +
+      ".edit-creion.card{right:8px; bottom:8px}" +
       ".edit-creion.plutitor{position:absolute}" +
       ".edit-bara{position:fixed; left:50%; bottom:18px; transform:translateX(-50%); z-index:95;" +
       " display:flex; gap:10px; align-items:center; background:#14345c; color:#fff;" +
@@ -302,9 +361,53 @@
       }).catch(function (e) { ocupat(m, false, e); });
     });
   }
+
+  /* ================= cardurile din hero ================= */
+  function creioaneCarduri() {
+    document.querySelectorAll("[data-edit-card]").forEach(function (el) {
+      var b = document.createElement("button");
+      b.className = "edit-creion card"; b.type = "button"; b.textContent = "✏️";
+      b.title = "Editează cardul";
+      b.addEventListener("click", function (ev) {
+        ev.preventDefault(); ev.stopPropagation();
+        editeazaCard(el);
+      });
+      el.appendChild(b);
+    });
+  }
+  function editeazaCard(el) {
+    var cheie = el.getAttribute("data-edit-card"), v = citesteCard(el);
+    var m = modal("<h3>Cardul „<span></span>”</h3>" +
+      PARTI_CARD.map(function (p) {
+        return "<label>" + p[2] + (p[0] === "text"
+          ? '<textarea data-p="text" style="min-height:80px"></textarea>'
+          : '<input type="text" data-p="' + p[0] + '">') + "</label>";
+      }).join("") +
+      '<label>Unde duce (link)<input type="text" data-p="link"></label>' +
+      '<div class="butoane"><button class="edit-renunta" type="button">Renunță</button>' +
+      '<button class="edit-salveaza" type="button">Salvează pe site</button></div>');
+    m.querySelector("h3 span").textContent = v.titlu;
+    m.querySelectorAll("[data-p]").forEach(function (x) { x.value = x.tagName === "INPUT" ? v[x.dataset.p].replace(/\n/g, " ") : v[x.dataset.p]; });
+    m.querySelector(".edit-renunta").addEventListener("click", function () { m.remove(); });
+    m.querySelector(".edit-salveaza").addEventListener("click", function () {
+      var nou = {};
+      m.querySelectorAll("[data-p]").forEach(function (x) { nou[x.dataset.p] = x.value.trim(); });
+      if (!nou.titlu) { ocupat(m, false, "titlul nu poate fi gol"); return; }
+      if (!linkBun(nou.link)) { ocupat(m, false, "linkul nu e bun"); return; }
+      ocupat(m, true);
+      salveazaJson("continut.json", function (j) {
+        j = formatNou(j); j.carduri[cheie] = nou; return j;
+      }, "card editat (" + nou.titlu + ")").then(function () {
+        continut.carduri[cheie] = nou;
+        aplicaCard(el, nou);
+        m.remove();
+      }).catch(function (e) { ocupat(m, false, e); });
+    });
+  }
   function formatNou(j) {
-    if (!j.texte && !j.img && !j.fundal) j = { texte: j || {}, img: {}, fundal: {} };
+    if (!j.texte && !j.img && !j.fundal && !j.carduri) j = { texte: j || {}, img: {}, fundal: {} };
     j.texte = j.texte || {}; j.img = j.img || {}; j.fundal = j.fundal || {};
+    j.carduri = j.carduri || {};
     return j;
   }
   function ocupat(m, da, eroare) {
@@ -328,7 +431,21 @@
         editeazaPoza(img);
       });
       document.body.appendChild(b);
-      creioanePlutitoare.push([b, img]);
+      creioanePlutitoare.push([b, img, 0]);
+
+      // pe telefon e altă imagine: creion separat, lângă primul
+      var sursa = img.closest("picture") && img.closest("picture").querySelector("source[data-edit-separat]");
+      if (!sursa) return;
+      b.title = "Schimbă poza de pe calculator";
+      var t = document.createElement("button");
+      t.className = "edit-creion plutitor"; t.type = "button"; t.textContent = "📱";
+      t.title = "Schimbă poza de pe telefon";
+      t.addEventListener("click", function (ev) {
+        ev.preventDefault(); ev.stopPropagation();
+        editeazaPoza(img, sursa);
+      });
+      document.body.appendChild(t);
+      creioanePlutitoare.push([t, img, 38]);
     });
     aseazaCreioanePlutitoare();
     // pozele care se incarca tarziu isi muta locul
@@ -340,7 +457,7 @@
       var r = img.getBoundingClientRect();
       if (!r.width || !r.height) { b.style.display = "none"; return; }
       b.style.display = "grid";
-      b.style.left = (scrollX + r.left + 8) + "px";
+      b.style.left = (scrollX + r.left + 8 + per[2]) + "px";
       b.style.top = (scrollY + r.top + 8) + "px";
     });
   }
@@ -394,10 +511,12 @@
     });
   }
 
-  function editeazaPoza(img) {
-    var cheie = cheieImg(img);
-    var m = modal("<h3>Poza: " + cheie.split("|")[1] + "</h3>" +
-      '<img class="edit-poza-prev" src="' + img.src + '">' +
+  /* cu `sursa`: imaginea de telefon dintr-un <picture>, nu cea de calculator */
+  function editeazaPoza(img, sursa) {
+    var cheie = sursa ? cheieSursa(sursa) : cheieImg(img);
+    var separata = sursa || (img.closest("picture") && img.closest("picture").querySelector("source[data-edit-separat]"));
+    var m = modal("<h3>Poza" + (sursa ? " de pe telefon" : separata ? " de pe calculator" : "") + ": " + cheie.split("|")[1] + "</h3>" +
+      '<img class="edit-poza-prev" src="' + (sursa ? sursa.srcset : img.src) + '">' +
       '<div class="edit-cai"></div>' +
       '<div class="butoane">' +
       (continut.img[cheie] ? '<button class="edit-sterge" type="button">Revino la poza originală</button>' : "") +
@@ -414,8 +533,8 @@
         j = formatNou(j); j.img[cheie] = valoare; return j;
       }, "poză schimbată (" + cheie + ")").then(function () {
         continut.img[cheie] = valoare;
-        img.setAttribute("data-edit-orig", cheie.split("|")[1]);
-        aplicaImg(img);
+        if (sursa) aplicaSursa(sursa);
+        else { img.setAttribute("data-edit-orig", cheie.split("|")[1]); aplicaImg(img); }
         m.remove();
         aseazaCreioanePlutitoare();
       }).catch(function (e) { m.querySelector(".edit-cai").innerHTML = "Eroare: " + e.message; });
