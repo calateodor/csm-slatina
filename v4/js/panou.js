@@ -291,49 +291,79 @@
       });
   }
 
+  function puneCheia(t, utilizator, parola) {
+    if (!/^(github_pat_|ghp_)/.test(t)) {
+      return Promise.reject(new Error("Lipește cheia nouă: începe cu github_pat_."));
+    }
+    localStorage.setItem("panou_token", t);
+    return fetch(API, { headers: anteturi() })
+      .then(function (r) {
+        if (!r.ok) throw new Error(r.status === 401
+          ? "Cheia nu e acceptată de GitHub. Verifică dacă ai copiat-o întreagă."
+          : "GitHub a răspuns cu eroarea " + r.status + ". Încearcă din nou peste câteva minute.");
+        return salveazaCheia(t, utilizator, parola);
+      })
+      .then(function () { location.reload(); })
+      .catch(function (e) {
+        localStorage.removeItem("panou_token");
+        throw /not accessible|not found|403|404/i.test(e.message)
+          ? new Error("Cheia nu are voie să scrie în site. Verifică pe GitHub că ai ales csm-slatina și că la Contents scrie Read and write.")
+          : e;
+      });
+  }
+
   function arataReinnoirea(date) {
     document.getElementById("pn-login").hidden = true;
     document.getElementById("pn-setup").hidden = true;
     var bloc = document.getElementById("pn-reinnoire");
     bloc.hidden = false;
     eroare.textContent = "";
-    // GitHub refuză două chei cu același nume, iar cea expirată rămâne în
-    // listă: numele primește data și ora
-    var link = document.getElementById("pn-link-cheie");
-    link.href = link.href.replace(/name=[^&]*/, "name=Panou+CSM+" +
-      new Date().toISOString().slice(0, 16).replace("T", "+").replace(":", "."));
     var buton = document.getElementById("pn-reinnoieste");
     if (buton.dataset.legat) return;
     buton.dataset.legat = "1";
     buton.addEventListener("click", function () {
       eroare.textContent = "";
-      var t = document.getElementById("pn-token-nou").value.trim();
-      if (!/^(github_pat_|ghp_)/.test(t)) {
-        eroare.textContent = "Lipește cheia nouă: începe cu github_pat_.";
-        return;
-      }
-      buton.disabled = true; buton.textContent = "Se verifică…";
-      localStorage.setItem("panou_token", t);
-      fetch(API, { headers: anteturi() })
-        .then(function (r) {
-          if (!r.ok) throw new Error(r.status === 401
-            ? "Nici cheia nouă nu e acceptată. Verifică dacă ai copiat-o întreagă."
-            : "Cheia nouă nu are acces la site (" + r.status + ").");
-          buton.textContent = "Se salvează…";
-          return salveazaCheia(t, date.utilizator, date.parola);
-        })
-        .then(function () { location.reload(); })
+      buton.disabled = true; buton.textContent = "Se salvează…";
+      puneCheia(document.getElementById("pn-token-nou").value.trim(), date.utilizator, date.parola)
         .catch(function (e) {
-          localStorage.removeItem("panou_token");
           buton.disabled = false; buton.textContent = "Salvează cheia nouă";
-          eroare.textContent = /not accessible|not found|403|404/i.test(e.message)
-            ? "Cheia nouă nu are voie să scrie în site. Verifică la pasul 2 că ai ales csm-slatina și că la Contents scrie Read and write."
-            : e.message;
+          eroare.textContent = e.message;
         });
     });
   }
 
+  // GitHub refuză două chei cu același nume, iar cele expirate rămân în
+  // listă: numele din linkurile completate primește data și ora
+  document.querySelectorAll(".pn-link-cheie").forEach(function (link) {
+    link.href = link.href.replace(/name=[^&]*/, "name=Panou+CSM+" +
+      new Date().toISOString().slice(0, 16).replace("T", "+").replace(":", "."));
+  });
+
   // ce formular arătăm: login dacă există acces.json, altfel prima configurare
+  /* Prima configurare și „Am uitat parola" sunt același formular: cine are o
+     cheie GitHub cu drept de scriere în site poate pune utilizator și parolă noi. */
+  function leagaConfigurarea() {
+    var buton = document.getElementById("pn-configureaza");
+    if (buton.dataset.legat) return;
+    buton.dataset.legat = "1";
+    var text0 = buton.textContent;
+    buton.addEventListener("click", function () {
+      eroare.textContent = "";
+      var t = document.getElementById("pn-token").value.trim();
+      var u2 = document.getElementById("pn-setup-user").value.trim();
+      var parola = document.getElementById("pn-setup-parola").value;
+      if (!t || !u2 || parola.length < 6) {
+        eroare.textContent = "Completează cheia, utilizatorul și o parolă de minim 6 caractere.";
+        return;
+      }
+      buton.disabled = true; buton.textContent = "Se salvează…";
+      puneCheia(t, u2, parola).catch(function (e) {
+        buton.disabled = false; buton.textContent = text0;
+        eroare.textContent = e.message;
+      });
+    });
+  }
+
   var poartaPregatita = false;
   function pregatestePoarta() {
     if (poartaPregatita) return;
@@ -351,8 +381,13 @@
           if (acces.utilizator) u.value = acces.utilizator;
           function incearca() {
             eroare.textContent = "";
-            if (u.value.trim() !== acces.utilizator) {
-              eroare.textContent = "Utilizator sau parolă greșite."; return;
+            if (u.value.trim().toLowerCase() !== acces.utilizator.toLowerCase()) {
+              eroare.textContent = "Utilizatorul panoului este „" + acces.utilizator +
+                "”, nu „" + u.value.trim() + "”. L-am corectat; scrie parola panoului, nu pe cea salvată de browser.";
+              u.value = acces.utilizator;
+              document.getElementById("pn-parola").value = "";
+              document.getElementById("pn-parola").focus();
+              return;
             }
             var parola = document.getElementById("pn-parola").value;
             if (!parola) return;
@@ -365,41 +400,23 @@
                 localStorage.setItem("panou_token", new TextDecoder().decode(descifrat));
                 intra({ utilizator: acces.utilizator, parola: parola });
               })
-              .catch(function () { eroare.textContent = "Utilizator sau parolă greșite."; });
+              .catch(function () {
+                eroare.textContent = "Parola nu e bună. Dacă nu o mai știi, apasă „Am uitat parola”.";
+              });
           }
+          document.getElementById("pn-uitat").addEventListener("click", function () {
+            eroare.textContent = "";
+            login.hidden = true; setup.hidden = false;
+            document.getElementById("pn-setup-titlu").textContent = "Parolă nouă";
+            document.getElementById("pn-setup-user").value = acces.utilizator;
+            leagaConfigurarea();
+          });
           document.getElementById("pn-intra").addEventListener("click", incearca);
           document.getElementById("pn-parola").addEventListener("keydown", function (e) {
             if (e.key === "Enter") incearca();
           });
         } else {
-          document.getElementById("pn-configureaza").addEventListener("click", function () {
-            eroare.textContent = "";
-            var t = document.getElementById("pn-token").value.trim();
-            var u2 = document.getElementById("pn-setup-user").value.trim();
-            var parola = document.getElementById("pn-setup-parola").value;
-            if (!t || !u2 || parola.length < 6) {
-              eroare.textContent = "Completează token-ul, utilizatorul și o parolă de minim 6 caractere.";
-              return;
-            }
-            localStorage.setItem("panou_token", t);
-            var sare = crypto.getRandomValues(new Uint8Array(16));
-            var iv = crypto.getRandomValues(new Uint8Array(12));
-            var iteratii = 600000;
-            cheiaDinParola(parola, sare, iteratii)
-              .then(function (cheie) {
-                return crypto.subtle.encrypt({ name: "AES-GCM", iv: iv }, cheie,
-                                             new TextEncoder().encode(t));
-              })
-              .then(function (blob) {
-                var acces2 = {
-                  utilizator: u2, iteratii: iteratii, creat: new Date().toISOString().slice(0, 10),
-                  sare: octetiLaB64(sare), iv: octetiLaB64(iv), blob: octetiLaB64(blob)
-                };
-                return scrie("acces.json", acces2, "acces cu parolă configurat");
-              })
-              .then(function () { intra(); })
-              .catch(function (e) { eroare.textContent = "Eroare: " + e.message; });
-          });
+          leagaConfigurarea();
         }
       });
   }
