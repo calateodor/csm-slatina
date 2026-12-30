@@ -220,4 +220,11 @@ jobs:
           RAD=$(curl -sS --ssl-reqd --insecure --connect-timeout 30 -u "$FTP_USER:$FTP_PASS" "ftp://$FTP_SERVER:21/")
           [ -z "$RAD" ] && { echo "::error::Nu am putut lista radacina."; exit 1; }
           noteaza "Radacina" "$RAD"
+          curl -sS --ssl-reqd --insecure --connect-timeout 30 -u "$FTP_USER:$FTP_PASS" -X "LIST -a" "ftp://$FTP_SERVER:21/" -o lista.txt
+          noteaza "Fisiere ascunse" "$(grep -E ' \.[A-Za-z]' lista.txt | head -20)"
+          if curl -sS --ssl-reqd --insecure --connect-timeout 30 -u "$FTP_USER:$FTP_PASS" "ftp://$FTP_SERVER:21/.htaccess" -o ht.txt; then
+            noteaza "htaccess" "octeti $(wc -c < ht.txt), linii $(wc -l < ht.txt), sha256 $(sha256sum ht.txt | cut -c1-16), al nostru: $(grep -c 'publicat din GitHub' ht.txt), directive: $(grep -oE '^[[:space:]]*(#[[:space:]]*(BEGIN|END|php)[^<]{0,40}|</?[A-Za-z]+|[A-Za-z]+)' ht.txt | sort | uniq -c | tr -s ' ' | tr '\n' ';')"
+          else
+            noteaza "htaccess" "nu exista pe server"
+          fi
           echo "Gata. Nu s-a scris nimic pe server."
