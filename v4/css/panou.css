@@ -252,3 +252,7 @@
 }
 .pn-expirare a { color: inherit; }
 #pn-reinnoire p { text-align: left; }
+.pn-link {
+  display: block; margin: 14px auto 0; padding: 6px 10px; border: 0; background: none; cursor: pointer;
+  font: 600 0.85rem/1.2 var(--font-body, Manrope, sans-serif); color: #2457d6; text-decoration: underline;
+}

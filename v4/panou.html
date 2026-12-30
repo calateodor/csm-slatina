@@ -10,7 +10,7 @@
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
   <link href="https://fonts.googleapis.com/css2?family=Poppins:wght@500;600;700;800&family=Manrope:wght@400;500;600;700&display=swap" rel="stylesheet">
   <link rel="stylesheet" href="css/style.css?v=6629a269">
-  <link rel="stylesheet" href="css/panou.css?v=a0ed411f">
+  <link rel="stylesheet" href="css/panou.css?v=7ce8e7aa">
 </head>
 <body class="pn-body">
   <a class="sari-la-continut" href="#continut">Sari la conținut</a>
@@ -26,11 +26,12 @@
         <input type="text" id="pn-user" placeholder="utilizator" autocomplete="username">
         <input type="password" id="pn-parola" placeholder="parola" autocomplete="current-password">
         <button class="pn-btn pn-btn-plin" id="pn-intra" type="button">Intră în panou</button>
+        <button class="pn-link" id="pn-uitat" type="button">Am uitat parola</button>
       </div>
 
       <!-- prima configurare: token + alegerea utilizatorului si parolei -->
       <div id="pn-setup" hidden>
-        <p><b>Prima configurare</b> — o singură dată: lipește token-ul GitHub și
+        <p><b id="pn-setup-titlu">Prima configurare</b>: lipește o cheie GitHub (token) și
            alege-ți utilizatorul și parola cu care vei intra de-acum înainte,
            de pe orice browser.</p>
         <input type="password" id="pn-token" placeholder="github_pat_…" autocomplete="off">
@@ -44,10 +45,9 @@
         <details class="pn-ajutor">
           <summary>Cum îmi fac token-ul?</summary>
           <ol>
-            <li>Intră pe <a href="https://github.com/settings/personal-access-tokens/new" target="_blank" rel="noopener">github.com → Settings → Fine-grained tokens</a>, logat cu contul care deține site-ul.</li>
-            <li>Nume: „Panou CSM". Expiration: 1 an. <b>Repository access</b>: „Only select repositories" → <b>csm-slatina</b>.</li>
-            <li>La <b>Permissions → Repository → Contents</b> alege <b>Read and write</b>. Restul rămân neatinse.</li>
-            <li>Generate token, copiază-l (începe cu <code>github_pat_</code>) și lipește-l aici.</li>
+            <li>Deschide <a class="pn-link-cheie" href="https://github.com/settings/personal-access-tokens/new?name=Panou+CSM+nou&amp;target_name=calateodor&amp;expires_in=366&amp;contents=write" target="_blank" rel="noopener"><b>formularul GitHub, completat deja</b></a>, logat cu contul care deține site-ul (calateodor).</li>
+            <li>La <b>Repository access</b> alege „Only select repositories” → <b>csm-slatina</b>. Numele, termenul de un an și dreptul <b>Contents: Read and write</b> sunt puse deja.</li>
+            <li>Apasă <b>Generate token</b>, copiaz-o (începe cu <code>github_pat_</code>) și lipește-o mai sus.</li>
           </ol>
         </details>
       </div>
@@ -62,7 +62,7 @@
         <details class="pn-ajutor" open>
           <summary>Cum fac cheia nouă</summary>
           <ol>
-            <li>Deschide <a id="pn-link-cheie" href="https://github.com/settings/personal-access-tokens/new?name=Panou+CSM+nou&amp;target_name=calateodor&amp;expires_in=366&amp;contents=write" target="_blank" rel="noopener"><b>formularul GitHub, completat deja</b></a>, logat cu contul care deține site-ul (calateodor).</li>
+            <li>Deschide <a class="pn-link-cheie" href="https://github.com/settings/personal-access-tokens/new?name=Panou+CSM+nou&amp;target_name=calateodor&amp;expires_in=366&amp;contents=write" target="_blank" rel="noopener"><b>formularul GitHub, completat deja</b></a>, logat cu contul care deține site-ul (calateodor).</li>
             <li>La <b>Repository access</b> alege „Only select repositories” → <b>csm-slatina</b>. Numele, termenul de un an și dreptul <b>Contents: Read and write</b> sunt puse deja.</li>
             <li>Apasă <b>Generate token</b>, copiaz-o (începe cu <code>github_pat_</code>) și lipește-o mai sus.</li>
           </ol>
@@ -252,6 +252,6 @@
 
   <div class="pn-editor" id="pn-editor" hidden></div>
 
-  <script src="js/panou.js?v=c20fbe64"></script>
+  <script src="js/panou.js?v=9ba7b7af"></script>
 </body>
 </html>
