@@ -71,6 +71,10 @@ html.festival #hero { display: none; }
   position: relative; left: auto; right: auto; bottom: auto;
   margin-top: clamp(18px, 3svh, 30px);
 }
+/* al doilea rând: cardurile obișnuite ale clubului, la distanța dintre carduri */
+.hf .hf-obisnuite { margin-top: clamp(12px, 1.6vw, 22px); }
+@media (max-width: 640px) { .hf .hf-obisnuite { margin-top: 6px; } }
+@media (min-width: 641px) and (max-width: 960px) { .hf .hf-obisnuite { margin-top: 10px; } }
 
 @media (max-width: 640px) {
   .hf { min-height: 0; padding-bottom: 20px; }
