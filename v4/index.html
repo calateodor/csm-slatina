@@ -40,7 +40,7 @@
   <script>
     if (Date.now() < Date.parse("2027-02-15T00:00:00+02:00")) document.documentElement.classList.add("festival");
   </script>
-  <link rel="stylesheet" href="css/festival.css?v=32d6bea3">
+  <link rel="stylesheet" href="css/festival.css?v=23c58fc5">
   <script type="application/ld+json">
   {
     "@context": "https://schema.org",
@@ -308,6 +308,16 @@
         </a>
       </div>
     </section>
+    <!-- cât ține evenimentul, cardurile obișnuite (înscrieri, calendar, rezervări)
+         stau ca al doilea rând sub cele ale evenimentului; după, rămân în hero.
+         Se mută, nu se dublează: calendarul și editarea din panou le găsesc la fel -->
+    <script>
+    if (document.documentElement.classList.contains("festival")) {
+      var obisnuite = document.querySelector("#hero .hero-actions");
+      obisnuite.classList.add("hf-actiuni", "hf-obisnuite");
+      document.getElementById("festival").appendChild(obisnuite);
+    }
+    </script>
 
     <!-- ================= Ticker ================= -->
     <div class="ticker" aria-hidden="true">
